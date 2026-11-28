@@ -10,12 +10,16 @@ const app = express();
 
 // ── Swagger UI ───────────────────────────────────────────────────────────────
 const swaggerFile = path.join(__dirname, '..', 'swagger.yaml');
+console.log('Buscando swagger.yaml en:', swaggerFile, '| existe:', fs.existsSync(swaggerFile));
 if (fs.existsSync(swaggerFile)) {
   const swaggerDoc = YAML.parse(fs.readFileSync(swaggerFile, 'utf8'));
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDoc, {
     customSiteTitle: 'ReUtiliza API Docs',
     customCss: '.topbar { background-color: #2E9E5B; } .topbar-wrapper img { content: none; }',
   }));
+  console.log('✅ Swagger UI disponible en /api-docs');
+} else {
+  console.log('❌ swagger.yaml no encontrado');
 }
 
 // ── Middlewares globales ─────────────────────────────────────────────────────
