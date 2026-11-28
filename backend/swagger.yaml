@@ -1,0 +1,754 @@
+openapi: 3.0.3
+info:
+  title: ReUtiliza API
+  description: |
+    API REST del backend de **ReUtiliza** — plataforma móvil de economía circular gamificada.
+    
+    Desarrollada en Node.js + Express con base de datos PostgreSQL 16 desplegada en Render.
+    
+    **URL base en producción:** https://reutiliza.onrender.com
+    
+    **Autenticación:** Bearer JWT. Incluir el header `Authorization: Bearer <token>` en todos los endpoints protegidos.
+  version: 1.0.0
+  contact:
+    name: Equipo ReUtiliza — UPN
+    email: reutiliza.app@gmail.com
+
+servers:
+  - url: https://reutiliza.onrender.com
+    description: Servidor de producción (Render)
+  - url: http://localhost:3000
+    description: Servidor local de desarrollo
+
+tags:
+  - name: Auth
+    description: Registro, inicio de sesión y sesión del usuario
+  - name: Users
+    description: Perfil, Puntos Verdes, insignias y ranking
+  - name: Products
+    description: Publicación y exploración de artículos
+  - name: Favorites
+    description: Lista de artículos favoritos del usuario
+  - name: Chats
+    description: Salas de conversación entre donante y receptor
+  - name: Messages
+    description: Mensajes dentro de un chat
+  - name: Health
+    description: Estado del servidor
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "a2824106-7d71-419b-a791-4248c5adab45"
+        name:
+          type: string
+          example: "Analu Hernandez"
+        email:
+          type: string
+          format: email
+          example: "analu@gmail.com"
+        photoUrl:
+          type: string
+          example: ""
+        location:
+          type: string
+          example: "Lima, Perú"
+        bio:
+          type: string
+          example: "Amante del reciclaje"
+        greenPoints:
+          type: integer
+          example: 245
+        level:
+          type: string
+          enum: [SEED, SPROUT, BRIGHT, GUARDIAN, ECO_MASTER]
+          example: "BRIGHT"
+        publishedCount:
+          type: integer
+          example: 12
+        reutilizedCount:
+          type: integer
+          example: 8
+        streakDays:
+          type: integer
+          example: 5
+        badges:
+          type: array
+          items:
+            type: string
+          example: ["eco_pioneer", "green_bright"]
+        isVerified:
+          type: boolean
+          example: false
+        createdAt:
+          type: integer
+          format: int64
+          example: 1792816528436
+
+    Product:
+      type: object
+      properties:
+        id:                { type: string, format: uuid }
+        ownerId:           { type: string, format: uuid }
+        ownerName:         { type: string, example: "Analu Hernandez" }
+        ownerPhotoUrl:     { type: string, example: "" }
+        title:             { type: string, example: "Duende" }
+        description:       { type: string, example: "juguete en buen estado." }
+        category:          { type: string, enum: [CLOTHING, BOOKS, FURNITURE, ELECTRONICS, TOYS, HOME, SPORTS, OTHER], example: "TOYS" }
+        transactionType:   { type: string, enum: [SALE, DONATION, EXCHANGE], example: "DONATION" }
+        condition:         { type: string, enum: [NEW, LIKE_NEW, GOOD, ACCEPTABLE], example: "GOOD" }
+        price:             { type: number, format: float, example: 0.0 }
+        imageUrls:         { type: array, items: { type: string }, example: [] }
+        location:          { type: string, example: "Lima, Perú" }
+        latitude:          { type: number, format: double, example: -12.0464 }
+        longitude:         { type: number, format: double, example: -77.0428 }
+        greenPointsReward: { type: integer, example: 30 }
+        isAvailable:       { type: boolean, example: true }
+        isFavorite:        { type: boolean, example: false }
+        favoritesCount:    { type: integer, example: 0 }
+        createdAt:         { type: integer, format: int64, example: 1792816528436 }
+
+    Chat:
+      type: object
+      properties:
+        id:                     { type: string, format: uuid }
+        productId:              { type: string, format: uuid }
+        productTitle:           { type: string, example: "Duende" }
+        productPrice:           { type: number, example: 0.0 }
+        productTransactionType: { type: string, example: "DONATION" }
+        productImageUrl:        { type: string, example: "" }
+        participantIds:         { type: array, items: { type: string } }
+        sellerId:               { type: string, format: uuid }
+        buyerId:                { type: string, format: uuid }
+        lastMessage:            { type: string, example: "¡Hola! ¿Sigue disponible?" }
+        lastMessageTime:        { type: integer, format: int64 }
+        unreadCount:            { type: integer, example: 1 }
+
+    Message:
+      type: object
+      properties:
+        id:         { type: string, format: uuid }
+        chatId:     { type: string, format: uuid }
+        senderId:   { type: string, format: uuid }
+        senderName: { type: string, example: "Analu Hernandez" }
+        content:    { type: string, example: "¡Hola! Me interesa tu donación de Duende. ¿Sigue disponible? 🎁" }
+        type:       { type: string, enum: [TEXT, IMAGE], example: "TEXT" }
+        timestamp:  { type: integer, format: int64 }
+        isRead:     { type: boolean, example: false }
+
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string, example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." }
+        user:  { $ref: '#/components/schemas/User' }
+
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: "Credenciales incorrectas" }
+
+# ── PATHS ──────────────────────────────────────────────────────────────────────
+
+paths:
+
+  # ── HEALTH ──────────────────────────────────────────────────────────────────
+
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Verificar estado del servidor
+      description: Endpoint de health check para confirmar que el servidor está activo.
+      responses:
+        '200':
+          description: Servidor activo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:    { type: string, example: "ok" }
+                  timestamp: { type: integer, example: 1792816528436 }
+
+  # ── AUTH ────────────────────────────────────────────────────────────────────
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrar nuevo usuario
+      description: |
+        Crea una cuenta nueva. Hashea la contraseña con **bcryptjs** (salt 10),
+        genera un token **JWT** válido por 7 días y crea el documento del usuario
+        en PostgreSQL con 0 Puntos Verdes y nivel SEED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name:     { type: string, example: "Analu Hernandez" }
+                email:    { type: string, format: email, example: "analu@gmail.com" }
+                password: { type: string, minLength: 6, example: "mipass123" }
+      responses:
+        '201':
+          description: Usuario registrado exitosamente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400':
+          description: Faltan campos obligatorios
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: El email ya está registrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión
+      description: |
+        Valida las credenciales comparando el hash con **bcryptjs**.
+        Retorna un token JWT y los datos del usuario. El token debe
+        almacenarse en **DataStore Preferences** en el cliente Android.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:    { type: string, format: email, example: "analu@gmail.com" }
+                password: { type: string, example: "mipass123" }
+      responses:
+        '200':
+          description: Sesión iniciada exitosamente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401':
+          description: Credenciales incorrectas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Cerrar sesión
+      description: |
+        Con JWT stateless el servidor confirma el logout. El cliente es responsable
+        de eliminar el token de DataStore Preferences. Se puede implementar
+        una blacklist en versiones futuras.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Sesión cerrada correctamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: "Sesión cerrada correctamente" }
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Obtener usuario autenticado
+      description: Retorna los datos del usuario dueño del token JWT activo.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Datos del usuario autenticado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401':
+          description: Token no proporcionado o inválido
+
+  # ── USERS ───────────────────────────────────────────────────────────────────
+
+  /api/users/{userId}:
+    get:
+      tags: [Users]
+      summary: Obtener perfil de usuario
+      description: Retorna el perfil completo con Puntos Verdes, nivel, insignias y estadísticas.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          example: "a2824106-7d71-419b-a791-4248c5adab45"
+      responses:
+        '200':
+          description: Perfil del usuario
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '404':
+          description: Usuario no encontrado
+
+  /api/users/{userId}/profile:
+    put:
+      tags: [Users]
+      summary: Actualizar perfil
+      description: |
+        Actualiza el nombre y la biografía del usuario. Solo el propio
+        usuario puede modificar su perfil (validado por JWT).
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: "Analu" }
+                bio:  { type: string, example: "upn" }
+      responses:
+        '200':
+          description: Perfil actualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '403':
+          description: No autorizado para modificar este perfil
+
+  /api/users/{userId}/green-points:
+    patch:
+      tags: [Users]
+      summary: Sumar Puntos Verdes
+      description: |
+        Incrementa los Puntos Verdes del usuario y recalcula automáticamente
+        su nivel (SEED → SPROUT → BRIGHT → GUARDIAN → ECO_MASTER).
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [points]
+              properties:
+                points: { type: integer, example: 30 }
+      responses:
+        '200':
+          description: Puntos actualizados
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  greenPoints: { type: integer, example: 275 }
+                  level:       { type: string, example: "BRIGHT" }
+
+  /api/users/{userId}/badges:
+    patch:
+      tags: [Users]
+      summary: Desbloquear insignia
+      description: Agrega una insignia al array del usuario si aún no la tiene.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [badgeId]
+              properties:
+                badgeId: { type: string, example: "eco_pioneer" }
+      responses:
+        '200':
+          description: Insignias actualizadas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  badges: { type: array, items: { type: string }, example: ["eco_pioneer"] }
+
+  /api/users/leaderboard:
+    get:
+      tags: [Users]
+      summary: Ranking comunitario
+      description: Retorna los usuarios con más Puntos Verdes ordenados de mayor a menor. Máximo 50.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 50 }
+      responses:
+        '200':
+          description: Lista de usuarios del ranking
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/User' }
+
+  /api/users/{userId}/fcm-token:
+    post:
+      tags: [Users]
+      summary: Guardar token FCM
+      description: Almacena el token de Firebase Cloud Messaging para notificaciones push.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, example: "fcm_token_ejemplo_largo..." }
+      responses:
+        '200':
+          description: Token FCM guardado
+
+  # ── PRODUCTS ────────────────────────────────────────────────────────────────
+
+  /api/products:
+    get:
+      tags: [Products]
+      summary: Obtener todos los productos
+      description: Retorna los artículos disponibles ordenados por fecha de creación (más recientes primero). Máximo 100.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: Lista de productos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+
+    post:
+      tags: [Products]
+      summary: Publicar nuevo artículo
+      description: |
+        Inserta un artículo en PostgreSQL y asigna automáticamente los Puntos Verdes
+        según el tipo de transacción: **DONATION +30**, **EXCHANGE +20**, **SALE +15**.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, category, transactionType, condition]
+              properties:
+                title:           { type: string, example: "Duende" }
+                description:     { type: string, example: "juguete en buen estado." }
+                category:        { type: string, enum: [CLOTHING, BOOKS, FURNITURE, ELECTRONICS, TOYS, HOME, SPORTS, OTHER], example: "TOYS" }
+                transactionType: { type: string, enum: [SALE, DONATION, EXCHANGE], example: "DONATION" }
+                condition:       { type: string, enum: [NEW, LIKE_NEW, GOOD, ACCEPTABLE], example: "GOOD" }
+                price:           { type: number, example: 0.0 }
+                location:        { type: string, example: "Lima, Perú" }
+                latitude:        { type: number, example: -12.0464 }
+                longitude:       { type: number, example: -77.0428 }
+      responses:
+        '201':
+          description: Artículo publicado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  productId: { type: string, format: uuid }
+                  product:   { $ref: '#/components/schemas/Product' }
+        '400':
+          description: Faltan campos obligatorios
+
+  /api/products/search:
+    get:
+      tags: [Products]
+      summary: Buscar y filtrar artículos
+      description: |
+        Filtra artículos por texto, categoría y tipo de transacción.
+        El cliente Android aplica debounce de 400 ms antes de llamar este endpoint.
+      parameters:
+        - name: query
+          in: query
+          schema: { type: string }
+          example: "duende"
+        - name: category
+          in: query
+          schema: { type: string, enum: [CLOTHING, BOOKS, FURNITURE, ELECTRONICS, TOYS, HOME, SPORTS, OTHER] }
+        - name: transactionType
+          in: query
+          schema: { type: string, enum: [SALE, DONATION, EXCHANGE] }
+      responses:
+        '200':
+          description: Artículos filtrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+
+  /api/products/{productId}:
+    get:
+      tags: [Products]
+      summary: Obtener detalle de un artículo
+      description: Retorna la información completa de un artículo y los datos de su publicador.
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Detalle del artículo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404':
+          description: Producto no encontrado
+
+  /api/products/user/{userId}:
+    get:
+      tags: [Products]
+      summary: Artículos de un usuario
+      description: Retorna todos los artículos publicados por un usuario específico.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Lista de artículos del usuario
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+
+  # ── FAVORITES ───────────────────────────────────────────────────────────────
+
+  /api/favorites:
+    get:
+      tags: [Favorites]
+      summary: Obtener favoritos del usuario
+      description: Retorna la lista de IDs de productos marcados como favoritos por el usuario autenticado.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Lista de IDs de productos favoritos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string, format: uuid }
+
+  /api/favorites/{productId}:
+    post:
+      tags: [Favorites]
+      summary: Agregar a favoritos
+      description: Registra un artículo en la tabla favorites (relación M:N) e incrementa su contador.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Favorito agregado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: "Favorito agregado" }
+
+    delete:
+      tags: [Favorites]
+      summary: Eliminar de favoritos
+      description: Elimina el artículo de la tabla favorites y decrementa su contador.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Favorito eliminado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: "Favorito eliminado" }
+
+  # ── CHATS ───────────────────────────────────────────────────────────────────
+
+  /api/chats:
+    get:
+      tags: [Chats]
+      summary: Obtener chats del usuario
+      description: Retorna todas las salas de conversación activas del usuario autenticado, ordenadas por actividad reciente.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Lista de chats
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Chat' }
+
+    post:
+      tags: [Chats]
+      summary: Crear o recuperar chat
+      description: |
+        Crea una sala de chat entre comprador y vendedor sobre un producto específico.
+        Si ya existe un chat para ese par producto + comprador + vendedor, lo retorna sin duplicar.
+        Al crear, inserta automáticamente el primer mensaje de contacto según el tipo de transacción.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, buyerId, sellerId]
+              properties:
+                productId: { type: string, format: uuid }
+                buyerId:   { type: string, format: uuid }
+                sellerId:  { type: string, format: uuid }
+      responses:
+        '201':
+          description: Chat creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chatId:  { type: string, format: uuid }
+                  created: { type: boolean, example: true }
+        '200':
+          description: Chat ya existente recuperado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chatId:  { type: string, format: uuid }
+                  created: { type: boolean, example: false }
+
+  # ── MESSAGES ────────────────────────────────────────────────────────────────
+
+  /api/messages/{chatId}:
+    get:
+      tags: [Messages]
+      summary: Obtener mensajes de un chat
+      description: Retorna todos los mensajes de una conversación ordenados cronológicamente (más antiguos primero).
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: chatId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Lista de mensajes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Message' }
+
+    post:
+      tags: [Messages]
+      summary: Enviar mensaje
+      description: |
+        Inserta un mensaje en la conversación y actualiza el campo `last_message`
+        y `last_message_time` del chat. Solo los participantes del chat pueden enviar mensajes.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: chatId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, example: "¡Hola! Me interesa tu donación de Duende. ¿Sigue disponible? 🎁" }
+                type:    { type: string, enum: [TEXT, IMAGE], default: "TEXT" }
+      responses:
+        '201':
+          description: Mensaje enviado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '403':
+          description: No eres participante de este chat
+        '404':
+          description: Chat no encontrado
